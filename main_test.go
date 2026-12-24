@@ -4,43 +4,46 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
-func TestHealthz(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-
-	newRouter().ServeHTTP(recorder, request)
-
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("GET /healthz status = %d, want %d", recorder.Code, http.StatusOK)
+func TestRoutes(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want map[string]string
+	}{
+		{
+			name: "healthz",
+			path: "/healthz",
+			want: map[string]string{"status": "ok"},
+		},
+		{
+			name: "root",
+			path: "/",
+			want: map[string]string{"service": "my-go-gin-app", "status": "ok"},
+		},
 	}
 
-	var response map[string]string
-	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-		t.Fatalf("decode /healthz response: %v", err)
-	}
-	if response["status"] != "ok" {
-		t.Fatalf("GET /healthz status field = %q, want %q", response["status"], "ok")
-	}
-}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, test.path, nil)
 
-func TestRoot(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
+			newRouter().ServeHTTP(recorder, request)
 
-	newRouter().ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want %d", test.path, recorder.Code, http.StatusOK)
+			}
 
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("GET / status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-
-	var response map[string]string
-	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-		t.Fatalf("decode root response: %v", err)
-	}
-	if response["service"] != "my-go-gin-app" {
-		t.Fatalf("GET / service = %q, want %q", response["service"], "my-go-gin-app")
+			var response map[string]string
+			if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+				t.Fatalf("decode %s response: %v", test.path, err)
+			}
+			if !reflect.DeepEqual(response, test.want) {
+				t.Fatalf("GET %s response = %#v, want %#v", test.path, response, test.want)
+			}
+		})
 	}
 }
